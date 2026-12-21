@@ -1,4 +1,5 @@
 require('dotenv').config();
+const path=require('path');
 const express=require('express');
 const bodyParser=require('body-parser');
 const cors=require('cors');
@@ -29,6 +30,13 @@ app.get('/health', (req, res) => {
 
 // API routes
 app.use('/api', routes);
+
+// Serve the built React frontend (single-dyno deployment)
+const distDir = path.join(__dirname, '../../frontend/dist');
+app.use(express.static(distDir));
+app.get(/^\/(?!api\/|health$).*/, (req, res, next) => {
+  res.sendFile(path.join(distDir, 'index.html'), err => err && next());
+});
 
 // 404 handler
 app.use((req, res) => {

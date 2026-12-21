@@ -1,0 +1,12 @@
+{
+  "name": "bmi-three-tier",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "heroku-postbuild": "npm --prefix app/frontend install --include=dev && npm --prefix app/frontend run build && npm --prefix app/backend install --omit=dev",
+    "start": "node app/backend/src/server.js"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}
