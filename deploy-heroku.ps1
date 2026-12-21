@@ -189,6 +189,26 @@ function Sync-GitState {
     $branch
 }
 
+# Authenticates with the Heroku CLI token, bypassing stale Windows Credential Manager entries.
+function Push-ToHeroku {
+    param([Parameter(Mandatory)][string]$Branch)
+    $token = (Invoke-Native -Exe 'heroku' -Arguments @('auth:token') -StdoutOnly).Output.Trim()
+    if (-not $token) { throw 'Could not obtain a Heroku auth token. Run: heroku login' }
+    $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("heroku:$token"))
+
+    $env:GIT_TERMINAL_PROMPT = '0'
+    try {
+        $result = Invoke-Native -Exe 'git' -Arguments @(
+            '-c', 'credential.helper=',
+            '-c', "http.extraHeader=Authorization: Basic $basic",
+            'push', $GitRemote, "${Branch}:main")
+    }
+    finally {
+        Remove-Item Env:\GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue
+    }
+    if ($result.ExitCode -ne 0) { throw "git push to '$GitRemote' failed with exit code $($result.ExitCode)." }
+}
+
 function Wait-LatestRelease {
     param([int]$TimeoutSeconds = 180)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -255,7 +275,7 @@ function Invoke-Up {
     Write-Ok "Remote '$GitRemote' -> $AppName"
 
     Write-Step "Deploying $branch to Heroku (build + release/migrations)"
-    Invoke-GitCli -Arguments @('push', $GitRemote, "${branch}:main") | Out-Null
+    Push-ToHeroku -Branch $branch
     Wait-LatestRelease
 
     Write-Step 'Ensuring web dyno is running'
